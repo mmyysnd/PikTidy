@@ -1,0 +1,6 @@
+[
+  {"id": 81, "name": "First episode", "season": 1, "number": 1, "type": "regular", "airdate": "2024-03-14"},
+  {"id": 82, "name": "Second episode", "season": 1, "number": 2, "type": "regular", "airdate": "2024-03-21"},
+  {"id": 86, "name": "Unnumbered special", "season": 1, "number": null, "type": "significant_special", "airdate": "2024-04-01"},
+  {"id": 87, "name": "Undated episode", "season": 1, "number": 3, "type": "regular", "airdate": ""}
+]

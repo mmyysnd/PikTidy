@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=80,<82"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "piktidy-v2"
+version = "2.0.0"
+description = "Personal OpenList/PikPak downloads, subscriptions and file organizing"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+  "argon2-cffi>=25,<26",
+  "beautifulsoup4>=4.13,<5",
+  "cryptography>=44,<50",
+  "fastapi>=0.115,<1",
+  "httpx[socks]>=0.28,<0.29",
+  "PyYAML>=6,<7",
+  "tzdata>=2025",
+  "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<10"]
+
+[project.scripts]
+piktidy = "piktidy_v2.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]

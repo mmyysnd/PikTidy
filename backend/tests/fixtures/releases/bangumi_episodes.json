@@ -1,0 +1,8 @@
+[
+  {"id": 801, "subject_id": 12, "type": 0, "ep": 1, "sort": 25, "airdate": "2024-03-14", "name": "First Episode", "name_cn": ""},
+  {"id": 802, "subject_id": 12, "type": 0, "ep": 2.0, "sort": 26, "airdate": "", "name": "Undated Episode", "name_cn": ""},
+  {"id": 803, "subject_id": 12, "type": 1, "ep": 1, "sort": 1, "airdate": "2024-03-21", "name": "Unnumbered Special", "name_cn": ""},
+  {"id": 804, "subject_id": 12, "type": 4, "ep": null, "sort": 1, "airdate": "2024-03-12", "name": "Preview", "name_cn": ""},
+  {"id": 805, "subject_id": 12, "type": 2, "ep": null, "sort": 1, "airdate": "2024-03-14", "name": "Opening", "name_cn": ""},
+  {"id": 806, "subject_id": 12, "type": 0, "ep": 2.5, "sort": 26.5, "airdate": "2024-03-22", "name": "Fractional Entry", "name_cn": ""}
+]

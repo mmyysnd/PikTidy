@@ -1,0 +1,18 @@
+services:
+  piktidy:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      PIKTIDY_HOME: /data
+      PIKTIDY_KEY_FILE: /keys/master.key
+      PIKTIDY_PUBLIC_ORIGIN: ${PIKTIDY_PUBLIC_ORIGIN:-}
+      PIKTIDY_ALLOWED_HOSTS: ${PIKTIDY_ALLOWED_HOSTS:-127.0.0.1,localhost}
+      PIKTIDY_TRUSTED_PROXIES: ${PIKTIDY_TRUSTED_PROXIES:-}
+    volumes:
+      - data:/data
+      - keys:/keys
+volumes:
+  data:
+  keys:
