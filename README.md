@@ -55,3 +55,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Start-PikTidy.ps
 1. **连云盘**：打开页面进 **设置 → 云盘与目录**，填好 OpenList 地址和 Token，选好「临时下载目录」以及你想用的分类目录（临时目录和成品目录不要互相嵌套）。
 2. **配代理（按需）**：如果搜资源或查发行信息需要外网环境，去 **设置 → 资源与发行来源** 填代理地址、节点或订阅链接；OpenList 和自建 MetaTube 默认直连，不走搜索代理。
 3. **开搜**：回到 **找资源** 搜片名、演员、番号或者直接粘贴磁力，选好版本点下载，剩下的交给后台慢慢下完整理就行。
+
+## 如何使用追更
+
+1. 点左侧 **追更 → 添加订阅**，可以按**演员**或**剧集**加订阅（支持 R18.dev、MetaTube/FANZA、TVmaze、Bangumi），设置好起始日期或季集过滤后，点 **检查更新** 就会自动拉取新作并帮你搜好对应磁力版本，挑一个点下载就行。
+2. **建议配合自建 MetaTube 后端**：R18.dev 虽然开箱即用，但更新节奏偏慢且要下载本地片库索引；如果主要追演员新作，建议自己另外部署一个 [MetaTube](https://github.com/metatube-sdk/metatube-server) 后端，在 **设置 → 资源与发行来源** 填上服务地址和 Token，抓新作和信息会更稳更快。
+3. **关于启动脚本**：PikTidy 本身不内置 MetaTube；Windows 下的 `tools/Start-PikTidy.ps1` 只是预留了顺带拉起本机 `metatube-server-windows-amd64.exe` 的参数（传入 `-MetaTubeDir` 或设环境变量 `PIKTIDY_METATUBE_DIR` 才会生效，不配就不启动）。
