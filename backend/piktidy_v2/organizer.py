@@ -22,7 +22,7 @@ def root_for(path, roots):
     return matches[0]
 
 
-def lookup(client, path, roots, cache=None):
+def lookup(client, path, roots, cache=None, *, refresh=True):
     path = canonical_path(path)
     root = root_for(path, roots)
     if path == root:
@@ -31,7 +31,7 @@ def lookup(client, path, roots, cache=None):
     parent = root
     for name in path[len(root.rstrip("/")) + 1:].split("/"):
         if parent not in cache:
-            cache[parent] = client.list(parent)
+            cache[parent] = client.list(parent, refresh=refresh)
         child = join_path(parent, name)
         matches = [entry for entry in cache[parent] if path_key(entry["path"]) == path_key(child)]
         if not matches:

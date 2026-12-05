@@ -1083,3 +1083,92 @@ def test_update_search_names_failed_providers_and_resolve_prefixes_source(tmp_pa
             real_search.close()
     finally:
         runtime.close()
+
+
+def test_prepare_uses_cached_listing_and_distinct_versions_coexist_without_blocking(tmp_path):
+    """Pre-check avoids redundant forced root refreshes, allows distinct tagged versions directly, and still blocks collisions."""
+    runtime, server, search, _ = runtime_at(tmp_path)
+    try:
+        runtime.settings.save({
+            "quick_order_enabled": True,
+            "version_tag_preferences": {"movie": [], "tv": [], "av": ["UC"]},
+        })
+
+        # 1) Brand-new work: prepare only lists /av once with refresh=False; never touches /temp, /movies, /tv.
+        cand_new = search.add("cand-new", "NEW-001 [UC]", "1")
+        server.list_calls.clear()
+        prep_new = runtime.downloads.prepare({"candidate_id": cand_new["id"]})
+        assert prep_new["can_download"] is True and prep_new["duplicate_requires_confirm"] is False
+        assert server.list_calls == [{"path": ROOTS["av"], "refresh": False}]
+
+        # 2) Existing folder with [1080p] + new [UC]: lists /av once + /av/DEMO-586 once (refresh=False), allows quick order!
+        server.lists[ROOTS["av"]] = [object_row("DEMO-586", directory=True)]
+        server.lists[ROOTS["av"] + "/DEMO-586"] = [
+            object_row("DEMO-586 - [1080p].mp4", size=200 * 1024**2, identity="old-1080p", content_hash="gcid:" + "a" * 40),
+        ]
+        cand_uc = search.add("cand-uc", "DEMO-586 [UC]", "2")
+        server.list_calls.clear()
+        prep_uc = runtime.downloads.prepare({"candidate_id": cand_uc["id"]})
+        assert prep_uc["duplicates"] == [{
+            "kind": "work",
+            "path": ROOTS["av"] + "/DEMO-586/DEMO-586 - [1080p].mp4",
+            "message": "已有同作品文件",
+        }]
+        assert prep_uc["duplicate_requires_confirm"] is False
+        assert prep_uc["target"]["file_path"] == ROOTS["av"] + "/DEMO-586/DEMO-586 - [UC].mkv"
+        assert server.list_calls == [
+            {"path": ROOTS["av"], "refresh": False},
+            {"path": ROOTS["av"] + "/DEMO-586", "refresh": False},
+        ]
+
+        # Quick download passes directly without needing allow_duplicate!
+        created = runtime.downloads.create({"candidate_id": cand_uc["id"], "quick": True}, "req-distinct-uc")
+        assert created["state"] == "queued"
+        assert created["target"]["file_path"] == ROOTS["av"] + "/DEMO-586/DEMO-586 - [UC].mkv"
+
+        # Archiving phase MUST still use refresh=True for live cloud verification.
+        server.list_calls.clear()
+        task_dir = runtime.store.get("tasks", created["id"])["task_dir"]
+        server.lists[ROOTS["temp"]] = [object_row(created["id"], directory=True)]
+        server.lists[task_dir] = [
+            object_row("demo-586-uc.mp4", size=300 * 1024**2, identity="new-uc", content_hash="gcid:" + "b" * 40),
+        ]
+        with runtime.downloads._client(runtime.store.get("tasks", created["id"])) as client:
+            plan = runtime.downloads.organizer.plan(runtime.store.get("tasks", created["id"]), client)
+        assert plan["state"] == "ready"
+        assert plan["moves"][0]["target"] == ROOTS["av"] + "/DEMO-586/DEMO-586 - [UC].mp4"
+        assert any(call["refresh"] is True for call in server.list_calls)
+
+        # 3) Same [1080p] version collides -> duplicate_requires_confirm=True and quick download is blocked!
+        runtime.settings.save({"version_tag_preferences": {"movie": [], "tv": [], "av": ["1080p"]}})
+        cand_same = search.add("cand-same", "DEMO-586 [1080p]", "3")
+        prep_same = runtime.downloads.prepare({"candidate_id": cand_same["id"]})
+        assert prep_same["duplicates"][0]["kind"] == "version"
+        assert prep_same["duplicate_requires_confirm"] is True
+        with pytest.raises(AppError) as blocked_same:
+            runtime.downloads.create({"candidate_id": cand_same["id"], "quick": True}, "req-same-1080p")
+        assert blocked_same.value.code == "DUPLICATE_FOUND"
+        assert "同名版本" in blocked_same.value.message
+
+        # 4) Existing flat file in /av root: distinct [UC] passes, same [1080p] is caught as version collision!
+        server.lists[ROOTS["av"]] = [
+            object_row("FLAT-100 - [1080p].mp4", size=200 * 1024**2, identity="flat-1080p", content_hash="gcid:" + "c" * 40),
+        ]
+        runtime.settings.save({"version_tag_preferences": {"movie": [], "tv": [], "av": ["UC"]}})
+        cand_flat_uc = search.add("cand-flat-uc", "FLAT-100 [UC]", "4")
+        prep_flat_uc = runtime.downloads.prepare({"candidate_id": cand_flat_uc["id"]})
+        assert prep_flat_uc["duplicates"][0]["kind"] == "work"
+        assert prep_flat_uc["duplicate_requires_confirm"] is False
+        created_flat = runtime.downloads.create({"candidate_id": cand_flat_uc["id"], "quick": True}, "req-flat-uc")
+        assert created_flat["state"] == "queued"
+
+        runtime.settings.save({"version_tag_preferences": {"movie": [], "tv": [], "av": ["1080p"]}})
+        cand_flat_same = search.add("cand-flat-same", "FLAT-100 [1080p]", "5")
+        prep_flat_same = runtime.downloads.prepare({"candidate_id": cand_flat_same["id"]})
+        assert prep_flat_same["duplicates"][0]["kind"] == "version"
+        assert prep_flat_same["duplicate_requires_confirm"] is True
+        with pytest.raises(AppError) as blocked_flat:
+            runtime.downloads.create({"candidate_id": cand_flat_same["id"], "quick": True}, "req-flat-same")
+        assert blocked_flat.value.code == "DUPLICATE_FOUND"
+    finally:
+        runtime.close()

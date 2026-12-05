@@ -24,6 +24,7 @@ export type Target = {
   work_dir: string;
   file_dir: string;
   file_path?: string | null;
+  stem?: string | null;
 };
 export type SearchItem = {
   id: string;
@@ -77,6 +78,7 @@ export type Prepare = {
     path?: string;
     task_id?: string;
   }[];
+  duplicate_requires_confirm?: boolean;
   warnings?: string[];
   can_download: boolean;
   existing_task_id?: string | null;

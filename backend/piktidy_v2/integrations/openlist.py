@@ -242,10 +242,10 @@ class OpenList:
             entry["content_hash"] = "gcid:" + value.lower()
         return entry
 
-    def list(self, path, *, read_only=False):
+    def list(self, path, *, read_only=False, refresh=True):
         path = canonical_path(path)
         def fetch(page):
-            data = self._request("POST", "/api/fs/list", payload={"path": path, "refresh": True, "page": page, "per_page": 100})
+            data = self._request("POST", "/api/fs/list", payload={"path": path, "refresh": bool(refresh), "page": page, "per_page": 100})
             if not isinstance(data, dict) or (not read_only and data.get("write") is not True):
                 raise OpenListError("cloud_permission", "当前账号无法刷新或写入该目录。")
             if not read_only and data.get("provider") != "PikPak":

@@ -547,3 +547,78 @@ test("追更卡片标签如实区分正在找资源、等待搜索、暂未找�
   await expect(page.locator(".update-entry")).toHaveCount(5);
   await fits(page);
 });
+
+test("下载抽屉区分不重名共存提示与同名版本警告：不重名无需打勾可直接提交，重名必须确认", async ({
+  page,
+}) => {
+  await fixture(page);
+  let mode: "coexist" | "collision" = "coexist";
+  await page.route("**/api/downloads/prepare", async (route) => {
+    const body = route.request().postDataJSON();
+    const work = {
+      category: "av",
+      title: "DEMO-586",
+      code: "DEMO-586",
+      tags: mode === "coexist" ? ["UC"] : ["1080p"],
+      ...(body.work || {}),
+    };
+    const tag = work.tags?.length ? ` - [${work.tags.join("][")}]` : "";
+    const stem = `DEMO-586${tag}`;
+    const isCollision = mode === "collision";
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        work,
+        target: {
+          work_dir: "/PikPak/AV/DEMO-586",
+          file_dir: "/PikPak/AV/DEMO-586",
+          file_path: `/PikPak/AV/DEMO-586/${stem}.mkv`,
+          stem,
+        },
+        duplicates: [
+          {
+            kind: isCollision ? "version" : "work",
+            path: "/PikPak/AV/DEMO-586/DEMO-586 - [1080p].mp4",
+            message: isCollision ? "已有同名版本" : "已有同作品文件",
+          },
+        ],
+        duplicate_requires_confirm: isCollision,
+        can_download: true,
+        warnings: [],
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("片名、演员、番号或磁力链接").fill("DEMO-586");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await page.getByRole("button", { name: "下载", exact: true }).first().click();
+
+  const dialog = page.getByRole("dialog", { name: "下载并整理", exact: true });
+  await expect(
+    dialog.getByRole("heading", { name: "已有其他版本（不重名，将自动共存）" }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("DEMO-586 - [UC]");
+  await expect(dialog.getByLabel("保留已有版本，另存这一版")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "下载并整理", exact: true }),
+  ).toBeEnabled();
+
+  // Close and reopen in collision mode
+  await dialog.getByRole("button", { name: "关闭" }).click();
+  mode = "collision";
+  await page.getByRole("button", { name: "下载", exact: true }).first().click();
+  await expect(
+    dialog.getByRole("heading", { name: "发现已有版本" }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("目标文件名与已有文件重名");
+  await expect(
+    dialog.getByRole("button", { name: "下载并整理", exact: true }),
+  ).toBeDisabled();
+  await dialog.getByLabel("保留已有版本，另存这一版").check();
+  await expect(
+    dialog.getByRole("button", { name: "下载并整理", exact: true }),
+  ).toBeEnabled();
+  await fits(page);
+});

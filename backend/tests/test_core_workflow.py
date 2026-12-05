@@ -104,14 +104,14 @@ class Client:
     def __exit__(self, *_):
         pass
 
-    def inspect(self, roots=None):
+    def inspect(self, roots=None, *, refresh=True):
         expected = self.expected.get("fingerprint") if isinstance(self.expected, dict) else self.expected
         if expected and expected != self.cloud.identity:
             raise AppError("CONNECTION_CHANGED", "账号或挂载变化。")
         return {"fingerprint": self.cloud.identity, "account": {"id": 17, "username": "personal", "base_path": "/"},
                 "version": "v4.2.10", "mount": {"id": 4, "mount_path": "/pik", "driver": "PikPak"}, "roots": roots or self.config["roots"]}
 
-    def list(self, path):
+    def list(self, path, *, read_only=False, refresh=True):
         assert path in self.cloud.nodes and self.cloud.nodes[path]["is_dir"], path
         return [copy.deepcopy(entry) for entry in self.cloud.nodes.values() if str(PurePosixPath(entry["path"]).parent) == path]
 

@@ -252,7 +252,19 @@ class Downloads:
     def _active(self, infohash, conn=None):
         return next((task for task in self.store.all("tasks", conn) if task.get("active") and task.get("infohash") == infohash), None)
 
-    def _completed(self, infohash, inspection, client, config):
+    @staticmethod
+    def _duplicate_requires_confirm(prepared):
+        duplicates = prepared.get("duplicates") or []
+        if not duplicates or prepared.get("existing_task_id"):
+            return False
+        if prepared.get("target_mode") == "collect":
+            return True
+        if any(item.get("kind") != "work" for item in duplicates):
+            return True
+        work = prepared.get("work") or {}
+        return not (work.get("tags") or work.get("suffix"))
+
+    def _completed(self, infohash, inspection, client, config, cache=None):
         for task in self.store.all("tasks"):
             if task.get("state") != "completed" or task.get("infohash") != infohash:
                 continue
@@ -266,7 +278,7 @@ class Downloads:
                     continue
             videos = [item for item in task.get("files", []) if item.get("kind") == "video"]
             roots = task.get("snapshot", {}).get("roots", {})
-            if videos and roots and all(item.get("fingerprint") and same_object(item["fingerprint"], lookup(client, item["target"], roots)) for item in videos):
+            if videos and roots and all(item.get("fingerprint") and same_object(item["fingerprint"], lookup(client, item["target"], roots, cache, refresh=False)) for item in videos):
                 return task
         return None
 
@@ -333,14 +345,17 @@ class Downloads:
                 raise AppError("UPDATE_IDENTITY_CHANGED", "选择的资源属于这条发行更新，请保留它的作品和集号。", 422)
         return work, actor_required
 
-    def _target(self, work, payload, config, client):
+    def _target(self, work, payload, config, client, cache=None):
         mode = payload.get("target_mode") or "directory"
         if mode not in ("directory", "flat", "collect"):
             raise AppError("INVALID_TARGET_MODE", "请选择目录归档、平铺或收拢旧件。", 422)
         requested = payload.get("target_dir")
         root = config["roots"][work["category"]]
         target = preview_paths(work, config, requested, mode == "flat")
-        root_entries = client.list(root)
+        cache = {} if cache is None else cache
+        if root not in cache:
+            cache[root] = client.list(root, refresh=False)
+        root_entries = cache[root]
         flat = discover_flat(work, root_entries, config)
         if not payload.get("target_mode") and not payload.get("quick") and config.get("auto_collect_flat") and flat["safe"]:
             mode = "collect"
@@ -368,13 +383,13 @@ class Downloads:
                 if entry["path"] not in known:
                     known.append(entry["path"])
         for directory in known:
-            entry = lookup(client, directory, config["roots"])
+            entry = lookup(client, directory, config["roots"], cache, refresh=False)
             if entry and entry["is_dir"] and not entry["is_link"]:
                 options.append({"path": directory, "kind": "existing", "recommended": not options})
         if not requested and options and mode != "flat":
             target = preview_paths(work, config, options[0]["path"])
         if requested and mode != "flat" and requested != canonical:
-            selected = lookup(client, requested, config["roots"])
+            selected = lookup(client, requested, config["roots"], cache, refresh=False)
             if selected is None or not selected["is_dir"] or selected["is_link"]:
                 raise AppError("DIRECTORY_NOT_FOUND", "选择的归档目录已不存在，请重新选择。", 409)
         if canonical not in {item["path"] for item in options}:
@@ -385,13 +400,14 @@ class Downloads:
         for item in flat["entries"]:
             if item["kind"] == "video":
                 duplicate_entries[item["path"]] = item
-        cache = {}
         for directory in {target["work_dir"], target["file_dir"]}:
             if not directory or directory == root:
                 continue
-            entry = lookup(client, directory, config["roots"], cache)
+            entry = lookup(client, directory, config["roots"], cache, refresh=False)
             if entry and entry["is_dir"] and not entry["is_link"]:
-                for item in client.list(directory):
+                if directory not in cache:
+                    cache[directory] = client.list(directory, refresh=False)
+                for item in cache[directory]:
                     if not item.get("is_dir") and not item.get("is_link") and PurePosixPath(item["path"]).suffix.lower() in VIDEO_EXTENSIONS:
                         if work["category"] == "tv" and work.get("episode") is not None:
                             # A series directory containing another episode is an ordinary destination.
@@ -401,8 +417,17 @@ class Downloads:
                                 continue
                         duplicate_entries[item["path"]] = item
         wanted_stem = path_key(str(PurePosixPath(target["file_path"]).with_suffix(""))) if target["file_path"] else None
-        duplicates = [{"kind": "version" if wanted_stem and path_key(str(PurePosixPath(item["path"]).with_suffix(""))) == wanted_stem else "work",
-                       "path": item["path"], "message": "已有同名版本" if wanted_stem and path_key(str(PurePosixPath(item["path"]).with_suffix(""))) == wanted_stem else "已有同作品文件"}
+        wanted_name = path_key("/" + PurePosixPath(target["file_path"]).stem) if target["file_path"] else None
+
+        def same_version(item_path):
+            if not wanted_stem:
+                return False
+            if path_key(str(PurePosixPath(item_path).with_suffix(""))) == wanted_stem:
+                return True
+            return bool(wanted_name and path_key("/" + PurePosixPath(item_path).stem) == wanted_name)
+
+        duplicates = [{"kind": "version" if same_version(item["path"]) else "work",
+                       "path": item["path"], "message": "已有同名版本" if same_version(item["path"]) else "已有同作品文件"}
                       for item in duplicate_entries.values()]
         if mode == "flat" and flat["entries"] and not (work["tags"] or work.get("suffix")):
             raise AppError("VERSION_REQUIRED", "平铺目录已有此作品，请用版本标签或后缀区分新文件。", 409)
@@ -430,13 +455,14 @@ class Downloads:
         else:
             try:
                 with self.openlist_factory(config) as client:
-                    inspection = client.inspect(config["roots"])
-                    completed = None if payload.get("force_download") else self._completed(parsed["infohash"], inspection, client, config)
+                    cache = {}
+                    inspection = client.inspect(config["roots"], refresh=False)
+                    completed = None if payload.get("force_download") else self._completed(parsed["infohash"], inspection, client, config, cache)
                     if completed:
                         result.update(work=completed["work"], target=completed.get("target") or target, existing_task_id=completed["id"],
                                       duplicates=[{"kind": "archived", "task_id": completed["id"], "message": "这个资源已归档，将打开原任务。"}], can_download=True)
                     else:
-                        target, duplicates, options, flat, mode = self._target(work, payload, config, client)
+                        target, duplicates, options, flat, mode = self._target(work, payload, config, client, cache)
                         result.update(target=target, duplicates=duplicates, target_options=options, flat_candidates=flat.get("candidates", []),
                                       can_collect=flat["safe"], target_mode=mode, can_download=True)
             except AppError as error:
@@ -449,6 +475,7 @@ class Downloads:
         if active:
             result["duplicates"].insert(0, {"kind": "in_progress", "task_id": active["id"], "message": "这条磁力已有下载任务，将打开原任务。"})
             result["can_download"] = True
+        result["duplicate_requires_confirm"] = self._duplicate_requires_confirm(result)
         return result, config, parsed, inspection, flat
 
     def prepare(self, payload):
@@ -478,12 +505,19 @@ class Downloads:
                 return {**self.public(existing), "reused": True}
             if not prepared["can_download"] or inspection is None:
                 raise AppError(prepared.get("error_code", "DOWNLOAD_NOT_READY"), prepared["warnings"][0] if prepared["warnings"] else "请先完成连接与作品信息。", 409, prepared)
-            if prepared["duplicates"] and not payload.get("allow_duplicate"):
-                raise AppError("DUPLICATE_FOUND", "已找到同作品文件，请核对版本后继续下载。", 409, prepared)
+            requires_confirm = bool(prepared.get("duplicate_requires_confirm"))
+            if requires_confirm and not payload.get("allow_duplicate"):
+                has_version = any(item.get("kind") == "version" for item in prepared["duplicates"])
+                message = (
+                    "目标目录已有同名版本，请修改版本标签或区分后缀后继续下载。"
+                    if has_version
+                    else "已找到同作品文件，请核对版本后继续下载。"
+                )
+                raise AppError("DUPLICATE_FOUND", message, 409, prepared)
             if payload.get("quick"):
                 if not config.get("quick_order_enabled"):
                     raise AppError("QUICK_DISABLED", "先在设置中启用快捷下载。", 403, prepared)
-                if prepared["work"]["identity_ambiguous"] or parsed["conflicting_titles"] or prepared["duplicates"] or prepared["target_mode"] != "directory" or prepared["source"].get("seeders") == 0 or prepared["source"].get("needs_review"):
+                if prepared["work"]["identity_ambiguous"] or parsed["conflicting_titles"] or requires_confirm or prepared["target_mode"] != "directory" or prepared["source"].get("seeders") == 0 or prepared["source"].get("needs_review"):
                     raise AppError("REVIEW_REQUIRED", "请核对作品信息和存放位置后下载。", 409, prepared)
             task_id, now = str(uuid4()), self.clock()
             snapshot = {name: copy.deepcopy(config[name]) for name in _SNAPSHOT_FIELDS if name in config}

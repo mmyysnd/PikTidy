@@ -48,6 +48,7 @@ class CloudHTTP:
     def __init__(self):
         self.lists = {root: [] for root in ROOTS.values()}
         self.lists["/"] = [object_row(root.removeprefix("/"), directory=True) for root in ROOTS.values()]
+        self.list_calls = []
         self.tasks = {}
         self.writes = []
         self.async_move = False
@@ -69,7 +70,8 @@ class CloudHTTP:
                                                        "disabled": False, "status": "work", "modified": self.mount_modified}]})
         if route == "/api/fs/list":
             body = json.loads(request.content)
-            assert body["refresh"] is True
+            assert isinstance(body["refresh"], bool)
+            self.list_calls.append({"path": body["path"], "refresh": body["refresh"]})
             path = body["path"]
             if path not in self.lists:
                 return response(None, 404)

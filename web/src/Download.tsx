@@ -221,6 +221,15 @@ export function DownloadDialog({
     prepared?.existing_task_id &&
       prepared.duplicates?.some((item) => item.kind === "archived"),
   );
+  const hasDuplicates = Boolean(
+    prepared?.duplicates?.length && !prepared?.existing_task_id,
+  );
+  const duplicateRequiresConfirm = Boolean(
+    hasDuplicates && prepared?.duplicate_requires_confirm !== false,
+  );
+  const hasVersionCollision = Boolean(
+    prepared?.duplicates?.some((item) => item.kind === "version"),
+  );
 
   function edit(change: Partial<Work>) {
     if (locked) return;
@@ -392,8 +401,7 @@ export function DownloadDialog({
           !prepared?.can_download ||
           Boolean(prepared.existing_task_id) ||
           !configured ||
-          ((Boolean(prepared?.duplicates?.length) ||
-            effectiveMode === "collect") &&
+          ((duplicateRequiresConfirm || effectiveMode === "collect") &&
             !allowDuplicate)
         }
         onClick={() => void download()}
@@ -618,44 +626,70 @@ export function DownloadDialog({
               仍要重新下载（忽略已归档记录）
             </label>
           )}
-          {Boolean(prepared?.duplicates?.length) &&
-            !prepared?.existing_task_id && (
-              <div className="duplicate-notice">
-                <h3>发现已有版本</h3>
-                <ul>
-                  {prepared?.duplicates.map((item, index) => (
-                    <li key={`${item.kind}-${index}`}>
-                      {item.message || "已有相同作品"}
-                      {item.path && <span className="path">{item.path}</span>}
-                      {item.task_id && (
-                        <a
-                          href={`#tasks/${encodeURIComponent(item.task_id)}`}
-                          onClick={close}
-                        >
-                          查看任务
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <label className="check-label">
-                  <input
-                    type="checkbox"
-                    checked={allowDuplicate}
-                    disabled={locked}
-                    onChange={(event) => {
-                      preserveError.current = false;
-                      setAllowDuplicate(event.target.checked);
-                      requestKey.current = requestId();
-                    }}
-                  />
-                  {effectiveMode === "collect"
-                    ? "收拢列出的旧文件，另存这一版"
-                    : "保留已有版本，另存这一版"}
-                </label>
-                <p className="muted">用版本标签或区分后缀命名，避免同名。</p>
-              </div>
-            )}
+          {hasDuplicates && (
+            <div
+              className={`duplicate-notice ${duplicateRequiresConfirm ? "" : "coexist"}`}
+            >
+              <h3>
+                {duplicateRequiresConfirm
+                  ? "发现已有版本"
+                  : "已有其他版本（不重名，将自动共存）"}
+              </h3>
+              <ul>
+                {prepared?.duplicates.map((item, index) => (
+                  <li key={`${item.kind}-${index}`}>
+                    {item.message || "已有相同作品"}
+                    {item.path && <span className="path">{item.path}</span>}
+                    {item.task_id && (
+                      <a
+                        href={`#tasks/${encodeURIComponent(item.task_id)}`}
+                        onClick={close}
+                      >
+                        查看任务
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {duplicateRequiresConfirm ? (
+                <>
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={allowDuplicate}
+                      disabled={locked}
+                      onChange={(event) => {
+                        preserveError.current = false;
+                        setAllowDuplicate(event.target.checked);
+                        requestKey.current = requestId();
+                      }}
+                    />
+                    {effectiveMode === "collect"
+                      ? "收拢列出的旧文件，另存这一版"
+                      : "保留已有版本，另存这一版"}
+                  </label>
+                  <p className={hasVersionCollision ? "attention-text" : "muted"}>
+                    {hasVersionCollision
+                      ? "目标文件名与已有文件重名，建议在下方修改版本标签或区分后缀，否则归档时会停在待确认。"
+                      : effectiveMode === "collect"
+                        ? "确认后将把根目录旧文件收拢进作品文件夹，并与新版本共存。"
+                        : "当前版本未设置区分标签或后缀，可在下方补充标签/后缀，或勾选后直接另存。"}
+                  </p>
+                </>
+              ) : (
+                <p className="coexist-hint">
+                  本次将另存为{" "}
+                  <code>
+                    {prepared?.target?.stem ||
+                      prepared?.target?.file_path?.split("/").pop() ||
+                      work.code ||
+                      work.title}
+                  </code>
+                  ，与已有版本不重名，下载后会自动归入同一目录，不会覆盖旧文件。
+                </p>
+              )}
+            </div>
+          )}
           <details className="advanced">
             <summary>位置与命名</summary>
             <div className="advanced-content">

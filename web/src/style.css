@@ -154,7 +154,7 @@ details[open] > summary:after {
 .path {
   overflow-wrap: anywhere;
   word-break: break-word;
-  font-size: 13px;
+  font-size: 12px;
 }
 .muted {
   color: var(--muted);
@@ -515,6 +515,7 @@ details[open] > summary:after {
   align-items: center;
   gap: 20px;
   padding: 17px 3px 23px;
+  color: #536b86;
 }
 .toolbar-fields {
   display: flex;
@@ -646,7 +647,7 @@ details[open] > summary:after {
 }
 .result-tags > span {
   border: 1px solid #dce6f3;
-  color: #49688e;
+  color: #536b86;
   background: #f3f7fd;
   font-size: 12px;
   padding: 1px 6px;
@@ -886,6 +887,18 @@ details[open] > summary:after {
   margin-top: 7px;
   color: #536b86;
 }
+.target-options {
+  margin-top: 8px;
+  display: grid;
+  gap: 4px;
+}
+.target-options .button {
+  white-space: normal;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .advanced {
   border-block: 1px solid #e1e9f3;
   margin: 22px 0;
@@ -1011,6 +1024,25 @@ details[open] > summary:after {
 .duplicate-notice > p {
   margin: 7px 0 0 25px;
   font-size: 12px;
+}
+.duplicate-notice.coexist {
+  background: #f3f7fc;
+  border-color: #d6e4f5;
+  color: #476384;
+}
+.duplicate-notice.coexist h3 { color: #2f5480; }
+.duplicate-notice.coexist li,
+.duplicate-notice.coexist li span { color: #476384; }
+.duplicate-notice.coexist > p.coexist-hint {
+  margin: 10px 0 0;
+  color: #355880;
+}
+.duplicate-notice.coexist code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  background: #e5effa;
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 .collection-preview {
   padding: 15px;
@@ -1502,7 +1534,7 @@ details[open] > summary:after {
   min-width: 0;
 }
 .update-title h3 {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.7;
   word-break: break-word;
 }
@@ -1515,7 +1547,7 @@ details[open] > summary:after {
   margin-top: 5px;
 }
 .release-id {
-  color: #42658c;
+  color: #536b86;
 }
 .state-label {
   display: inline-block;
@@ -1930,30 +1962,6 @@ details[open] > summary:after {
 .proxy-empty {
   padding: 13px 0;
 }
-@media (max-width: 600px) {
-  .proxy-tabs > button {
-    font-size: 12px;
-    padding-inline: 7px;
-  }
-  .proxy-current {
-    padding: 11px;
-    gap: 8px;
-  }
-  .proxy-node-heading {
-    gap: 10px;
-    align-items: flex-start;
-  }
-  .proxy-node-list {
-    max-height: 290px;
-  }
-  .proxy-node {
-    gap: 8px;
-    padding: 13px 8px;
-  }
-  .proxy-node-label {
-    font-size: 12px;
-  }
-}
 .settings-form .form-section {
   padding-top: 21px;
 }
@@ -2026,7 +2034,7 @@ details[open] > summary:after {
   color: #536b86;
 }
 .naming-example p {
-  color: #42618b;
+  color: #536b86;
   margin-top: 4px;
   font-size: 12px;
 }
@@ -2064,7 +2072,7 @@ details[open] > summary:after {
   background: #edf4fb;
   padding: 5px 8px;
   border-radius: 4px;
-  color: #4a678b;
+  color: #536b86;
 }
 .tasks-toolbar {
   display: flex;
@@ -2188,7 +2196,7 @@ details[open] > summary:after {
   display: flex;
   gap: 8px;
   align-items: center;
-  width: 135px;
+  width: 150px;
 }
 .task-progress progress {
   width: 100%;
@@ -2211,7 +2219,7 @@ details[open] > summary:after {
 .task-progress > span {
   font-size: 12px;
   color: #536b86;
-  min-width: 30px;
+  min-width: 38px;
 }
 .task-list > li > a > svg {
   color: #a1b0c4;
@@ -2548,6 +2556,7 @@ details[open] > summary:after {
   min-width: 0;
   font-weight: 550;
   font-size: 12px;
+  color: #536b86;
   overflow-wrap: anywhere;
 }
 .subtitle-target {
@@ -2679,14 +2688,12 @@ details[open] > summary:after {
   }
 }
 @media (max-width: 1100px) {
-  .main {
-    padding: 35px 30px 60px;
-  }
   .sidebar {
     width: 180px;
     padding-inline: 13px;
   }
   .main {
+    padding: 35px 30px 60px;
     margin-left: 180px;
     width: calc(100% - 180px);
   }
@@ -2810,15 +2817,6 @@ details[open] > summary:after {
     height: 100dvh;
     overflow: hidden;
   }
-  .mobile-header {
-    flex: none;
-  }
-  .main {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin-bottom: 64px;
-  }
   :root {
     font-size: 14px;
   }
@@ -2869,6 +2867,7 @@ details[open] > summary:after {
     font-size: 12px;
   }
   .mobile-header {
+    flex: none;
     display: flex;
     position: relative;
     align-items: center;
@@ -2885,6 +2884,10 @@ details[open] > summary:after {
     padding: 8px;
   }
   .main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin-bottom: 64px;
     margin-left: 0;
     width: 100%;
     padding: 23px 20px 94px;
@@ -2935,9 +2938,11 @@ details[open] > summary:after {
   .resource-toolbar {
     padding: 14px 0 20px;
     gap: 8px;
+    overflow: visible;
   }
   .toolbar-fields {
-    gap: 10px;
+    gap: 9px;
+    flex-wrap: wrap;
   }
   .toolbar-fields > label,
   .toolbar-fields select,
@@ -2992,7 +2997,7 @@ details[open] > summary:after {
     height: 18px;
   }
   .resource-copy h3 {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.8;
   }
   .resource-copy {
@@ -3016,8 +3021,10 @@ details[open] > summary:after {
     width: auto;
     flex-basis: calc(100% - 38px);
   }
-  .resource-actions > .button {
+  .resource-actions .button {
     font-size: 12px;
+  }
+  .resource-actions > .button {
     padding: 7px 12px;
     min-height: 31px;
   }
@@ -3061,7 +3068,7 @@ details[open] > summary:after {
   }
   .footer-hint {
     font-size: 12px;
-    max-width: 140px;
+    max-width: 135px;
     line-height: 1.8;
   }
   .source-summary p {
@@ -3135,8 +3142,8 @@ details[open] > summary:after {
     gap: 18px;
   }
   .subscription-list > li {
-    max-width: calc(50% - 3px);
-    min-width: 120px;
+    max-width: 100%;
+    min-width: 150px;
   }
   .subscription-select strong {
     font-size: 12px;
@@ -3191,7 +3198,7 @@ details[open] > summary:after {
     gap: 7px;
   }
   .update-title h3 {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.8;
   }
   .update-title p {
@@ -3208,6 +3215,10 @@ details[open] > summary:after {
   }
   .update-content .resource-row {
     padding: 13px 10px;
+  }
+  .update-content .resource-actions {
+    margin-left: 0;
+    flex-basis: 100%;
   }
   .update-options {
     gap: 4px;
@@ -3295,7 +3306,7 @@ details[open] > summary:after {
   }
   .task-filters > button {
     font-size: 12px;
-    padding: 7px 9px;
+    padding: 8px 9px;
   }
   .task-list a {
     padding: 17px 13px;
@@ -3310,7 +3321,7 @@ details[open] > summary:after {
     width: 17px;
   }
   .task-list-copy h3 {
-    font-size: 12px;
+    font-size: 14px;
   }
   .task-list-copy p {
     font-size: 12px;
@@ -3532,6 +3543,28 @@ details[open] > summary:after {
   .form-section > label + label {
     margin-top: 13px;
   }
+  .proxy-tabs > button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .proxy-current {
+    padding: 11px;
+    gap: 8px;
+  }
+  .proxy-node-heading {
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .proxy-node-list {
+    max-height: 290px;
+  }
+  .proxy-node {
+    gap: 8px;
+    padding: 13px 8px;
+  }
+  .proxy-node-label {
+    font-size: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -3541,162 +3574,5 @@ details[open] > summary:after {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-
-.resource-meta,
-.resource-toolbar,
-.result-tags > span,
-.provider-status,
-.sidebar-bottom > small,
-.release-id,
-.update-title p,
-.updates-toolbar .muted,
-.subscription-select small,
-.task-list-copy > p,
-.task-list-copy > small,
-.task-progress > span,
-.hidden-toggle,
-.destination small,
-.tag-group > span,
-.footer-hint,
-.subtitle-meta,
-.subtitle-candidates p,
-.subtitle-candidates small,
-.subtitle-target,
-.selected-directory,
-.connection-account .muted,
-.field-note,
-.settings-navigation a,
-.task-records,
-.event-list time,
-.event-list p,
-.archived-files .path,
-.video-subtitle-heading h4,
-.local-subtitle,
-.source-choice span,
-.builtin-sources > span,
-.naming-example small,
-.naming-example p {
-  color: #536b86;
-}
-.resource-copy h3,
-.update-title h3,
-.task-list-copy h3 {
-  font-size: 15px;
-}
-.resource-meta,
-.result-tags > span,
-.update-title p,
-.task-list-copy > p,
-.task-list-copy > small,
-.subtitle-meta,
-.path,
-.state-label {
-  font-size: 12px;
-}
-.check-label {
-  font-size: 13px;
-}
-.tag-choice {
-  font-size: 12px;
-}
-.task-progress {
-  width: 150px;
-}
-.task-progress > span {
-  min-width: 38px;
-}
-.target-options {
-  margin-top: 8px;
-  display: grid;
-  gap: 4px;
-}
-.target-options .button {
-  white-space: normal;
-  justify-content: flex-start;
-  text-align: left;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.cloud-indicator {
-  color: #536b86;
-}
-@media (max-width: 600px) {
-  .resource-copy h3,
-  .update-title h3,
-  .task-list-copy h3 {
-    font-size: 14px;
-  }
-  .resource-meta,
-  .update-content .resource-copy h3,
-  .update-content .resource-meta,
-  .result-tags > span,
-  .update-title p,
-  .task-list-copy > p,
-  .task-list-copy > small,
-  .subtitle-meta,
-  .path,
-  .state-label,
-  .archived-files strong,
-  .archived-files .path,
-  .video-subtitle-heading h4,
-  .subtitle-candidates strong,
-  .subtitle-candidates p,
-  .subtitle-candidates small,
-  .event-list time,
-  .event-list p,
-  .sort-filename,
-  .sort-number,
-  .review-file > .check-label strong,
-  .source-choice span,
-  .subscription-select small,
-  .subscription-select strong,
-  .footer-hint,
-  .resource-toolbar > .muted,
-  .tag-choice,
-  .tag-group > span,
-  .welcome-tip {
-    font-size: 12px;
-  }
-  .footer-hint {
-    max-width: 135px;
-  }
-  .resource-actions .button,
-  .update-content .resource-actions .button,
-  .update-summary > .button,
-  .update-options .button {
-    font-size: 12px;
-  }
-  .subscription-list > li {
-    max-width: 100%;
-    min-width: 150px;
-  }
-  .task-filters > button {
-    font-size: 12px;
-    padding: 8px 9px;
-  }
-  .task-list-state .state-label {
-    font-size: 12px;
-  }
-  .resource-toolbar {
-    overflow: visible;
-  }
-  .toolbar-fields {
-    gap: 9px;
-    flex-wrap: wrap;
-  }
-  .toolbar-fields > label,
-  .toolbar-fields select,
-  .filter-menu {
-    font-size: 12px;
-  }
-  .resource-actions {
-    margin-left: 38px;
-    flex-basis: calc(100% - 38px);
-  }
-  .update-content .resource-actions {
-    margin-left: 0;
-    flex-basis: 100%;
   }
 }

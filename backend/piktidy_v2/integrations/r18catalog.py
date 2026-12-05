@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ..domain import text_key
 from ..errors import AppError
 from .transport import IntegrationError, proxy_url, retry_seconds
 
@@ -44,10 +45,6 @@ INDEXES = (
     "CREATE INDEX actor_name ON actors(name_key)", "CREATE INDEX actor_romaji ON actors(romaji_key)",
     "CREATE INDEX video_content ON videos(content_id)", "CREATE INDEX actor_cast ON cast_members(actor_id,content_id)",
 )
-
-
-def text_key(value):
-    return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
 def _copy_text(value, limit=180):
