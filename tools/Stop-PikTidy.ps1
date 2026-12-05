@@ -1,24 +1,8 @@
-param([string]$DataHome = '', [switch]$KeepMetaTube, [int]$MetaTubePort = 16666)
+param([string]$DataHome = '')
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
-
-function Stop-MetaTubeIfRunning {
-    param([int]$TargetPort)
-    $metaProcs = Get-Process -Name 'metatube-server-windows-amd64' -ErrorAction SilentlyContinue
-    if ($metaProcs) {
-        $metaProcs | Stop-Process -Force
-        Write-Host "MetaTube stopped (PID: $($metaProcs.Id -join ', '))."
-        return
-    }
-    $listen = Get-NetTCPConnection -LocalPort $TargetPort -State Listen -ErrorAction SilentlyContinue
-    if ($listen) {
-        Write-Host "Port $TargetPort is held by a non-native process (e.g. Docker); left running."
-    } else {
-        Write-Host 'MetaTube is not running.'
-    }
-}
 
 $taskWorkspace = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $taskData = if ($DataHome) { [IO.Path]::GetFullPath($DataHome) } else { Join-Path $taskWorkspace '.piktidy' }
@@ -35,7 +19,6 @@ $taskData = [string]$taskResolvedData
 $taskRecordPath = Join-Path $taskData 'running.json'
 if (-not (Test-Path -LiteralPath $taskRecordPath)) {
     Write-Host 'No running PikTidy v2 record was found.'
-    if (-not $KeepMetaTube) { Stop-MetaTubeIfRunning -TargetPort $MetaTubePort }
     exit 0
 }
 $taskRecord = Get-Content -Raw -LiteralPath $taskRecordPath | ConvertFrom-Json
@@ -51,4 +34,3 @@ if ($taskProcess -and $taskRecord.process_started -and
     throw 'The process ID now belongs to another application; it was left running.'
 }
 Remove-Item -LiteralPath $taskRecordPath
-if (-not $KeepMetaTube) { Stop-MetaTubeIfRunning -TargetPort $MetaTubePort }

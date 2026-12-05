@@ -60,4 +60,3 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Start-PikTidy.ps
 
 1. 点左侧 **追更 → 添加订阅**，可以按**演员**或**剧集**加订阅（支持 R18.dev、MetaTube/FANZA、TVmaze、Bangumi），设置好起始日期或季集过滤后，点 **检查更新** 就会自动拉取新作并帮你搜好对应磁力版本，挑一个点下载就行。
 2. **建议配合自建 MetaTube 后端**：R18.dev 虽然开箱即用，但更新节奏偏慢且要下载本地片库索引；如果主要追演员新作，建议自己另外部署一个 [MetaTube](https://github.com/metatube-sdk/metatube-server) 后端，在 **设置 → 资源与发行来源** 填上服务地址和 Token，抓新作和信息会更稳更快。
-3. **关于启动脚本**：PikTidy 本身不内置 MetaTube；Windows 下的 `tools/Start-PikTidy.ps1` 只是预留了顺带拉起本机 `metatube-server-windows-amd64.exe` 的参数（传入 `-MetaTubeDir` 或设环境变量 `PIKTIDY_METATUBE_DIR` 才会生效，不配就不启动）。

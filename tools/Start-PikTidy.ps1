@@ -3,75 +3,12 @@ param(
     [switch]$NoBrowser,
     [switch]$Foreground,
     [switch]$NoImport,
-    [switch]$NoMetaTube,
-    [string]$DataHome = '',
-    [string]$MetaTubeDir = '',
-    [int]$MetaTubePort = 0,
-    [string]$MetaTubeToken = ''
+    [string]$DataHome = ''
 )
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
-
-function Test-LocalPortListening {
-    param([int]$TargetPort)
-    $conn = Get-NetTCPConnection -LocalPort $TargetPort -State Listen -ErrorAction SilentlyContinue
-    if ($conn) { return $true }
-    $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
-    return @($listeners | Where-Object { $_.Port -eq $TargetPort }).Count -gt 0
-}
-
-function Ensure-MetaTubeStarted {
-    param(
-        [string]$Dir,
-        [int]$TargetPort,
-        [string]$Token
-    )
-    if (Test-LocalPortListening -TargetPort $TargetPort) {
-        Write-Host "MetaTube is already running: http://127.0.0.1:$TargetPort"
-        return
-    }
-    $metaExe = Join-Path $Dir 'metatube-server-windows-amd64.exe'
-    $metaDb = Join-Path $Dir 'config\metatube.db'
-    if (-not (Test-Path -LiteralPath $metaExe)) {
-        Write-Warning "MetaTube executable not found ($metaExe); continuing without MetaTube."
-        return
-    }
-    $metaLogs = Join-Path $Dir 'logs'
-    New-Item -ItemType Directory -Force -Path $metaLogs | Out-Null
-    $outLog = Join-Path $metaLogs 'metatube.out.log'
-    $errLog = Join-Path $metaLogs 'metatube.err.log'
-    $prevGinMode = $env:GIN_MODE
-    $env:GIN_MODE = 'release'
-    try {
-        Write-Host "Starting MetaTube (port $TargetPort)..."
-        $metaArgs = @('-bind', '0.0.0.0', '-port', "$TargetPort", '-dsn', $metaDb, '-db-auto-migrate')
-        if ($Token) { $metaArgs += @('-token', $Token) }
-        $metaProc = Start-Process -FilePath $metaExe `
-            -ArgumentList $metaArgs `
-            -WorkingDirectory $Dir `
-            -WindowStyle Hidden `
-            -RedirectStandardOutput $outLog `
-            -RedirectStandardError $errLog `
-            -PassThru
-    } finally {
-        if ($null -eq $prevGinMode) { Remove-Item Env:GIN_MODE -ErrorAction SilentlyContinue } else { $env:GIN_MODE = $prevGinMode }
-    }
-    $deadline = [DateTime]::UtcNow.AddSeconds(15)
-    do {
-        Start-Sleep -Milliseconds 400
-        if ($metaProc.HasExited) {
-            Write-Warning "MetaTube exited early (exit code $($metaProc.ExitCode)). Check $errLog"
-            return
-        }
-        if (Test-LocalPortListening -TargetPort $TargetPort) {
-            Write-Host "MetaTube is ready: http://127.0.0.1:$TargetPort (PID: $($metaProc.Id))"
-            return
-        }
-    } while ([DateTime]::UtcNow -lt $deadline)
-    Write-Warning "MetaTube started (PID: $($metaProc.Id)) but port $TargetPort did not become ready within 15s. Check $errLog"
-}
 
 $taskWorkspace = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $taskData = if ($DataHome) { [IO.Path]::GetFullPath($DataHome) } else { Join-Path $taskWorkspace '.piktidy' }
@@ -100,30 +37,6 @@ $env:PIKTIDY_HOME = $taskData
 $env:PIKTIDY_DATA_DIR = Join-Path $taskData 'data'
 $env:PIKTIDY_KEY_FILE = Join-Path $taskData 'keys\master.key'
 $taskRecordPath = Join-Path $taskData 'running.json'
-
-if (-not $NoMetaTube) {
-    $localMetaConfig = $null
-    $localMetaConfigPath = Join-Path $taskData 'metatube.local.json'
-    if (Test-Path -LiteralPath $localMetaConfigPath) {
-        try {
-            $localMetaConfig = Get-Content -Raw -LiteralPath $localMetaConfigPath | ConvertFrom-Json
-        } catch {
-            Write-Warning "Failed to read $localMetaConfigPath; ignoring local MetaTube config."
-        }
-    }
-    if (-not $MetaTubeDir) {
-        $MetaTubeDir = if ($env:PIKTIDY_METATUBE_DIR) { $env:PIKTIDY_METATUBE_DIR } elseif ($localMetaConfig -and $localMetaConfig.dir) { [string]$localMetaConfig.dir } else { '' }
-    }
-    if ($MetaTubePort -le 0) {
-        $MetaTubePort = if ($env:PIKTIDY_METATUBE_PORT) { [int]$env:PIKTIDY_METATUBE_PORT } elseif ($localMetaConfig -and $localMetaConfig.port) { [int]$localMetaConfig.port } else { 16666 }
-    }
-    if (-not $MetaTubeToken) {
-        $MetaTubeToken = if ($env:PIKTIDY_METATUBE_TOKEN) { $env:PIKTIDY_METATUBE_TOKEN } elseif ($localMetaConfig -and $localMetaConfig.token) { [string]$localMetaConfig.token } else { '' }
-    }
-    if ($MetaTubeDir) {
-        Ensure-MetaTubeStarted -Dir $MetaTubeDir -TargetPort $MetaTubePort -Token $MetaTubeToken
-    }
-}
 
 $existing = $null
 try {
