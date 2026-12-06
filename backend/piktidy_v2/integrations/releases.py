@@ -349,8 +349,12 @@ class ReleaseService:
         try:
             with http.stream("GET", path, params=params, timeout=httpx.Timeout(remaining, connect=min(4, remaining))) as response:
                 status = response.status_code
-                if status in {401, 403}:
+                if status == 401:
                     raise IntegrationError("metatube_access", "MetaTube 拒绝访问，请检查其 Token 和权限。", http_status=status)
+                if status == 403:
+                    if "json" not in response.headers.get("content-type", "").lower():
+                        raise IntegrationError("metatube_access", "MetaTube 拒绝访问，请检查其 Token 和权限。", http_status=status)
+                    raise IntegrationError("blocked", f"{source_label} 拒绝访问（HTTP 403，可能触发反爬或地区限制）。", http_status=status)
                 if status == 451:
                     raise IntegrationError("blocked", "MetaTube 来源拒绝该地区的访问。", http_status=status)
                 if status == 429:
@@ -575,7 +579,7 @@ class ReleaseService:
                     if error.code == "timeout" and releases:
                         detail_error = detail_error or error
                         break
-                    if error.code == "metatube_http" and error.retryable:
+                    if (error.code == "metatube_http" and error.retryable) or (error.code == "blocked" and releases):
                         detail_error = detail_error or error
                         processed += 1
                         checked_keys.add(key)
@@ -625,10 +629,12 @@ class ReleaseService:
             notices.append("以下 MetaTube 子源本次未返回：" + "；".join(f"{name}（{err.message.rstrip('。')}）" for name, err in provider_errors))
         if detail_error and detail_error.code == "timeout":
             notices.append("部分条目详情拉取超时，已保留已读取结果，下轮会继续补查。")
+        elif detail_error and detail_error.code == "blocked":
+            notices.append(f"部分条目详情拉取受阻（{detail_error.message.rstrip('。')}），已保留其余结果。")
         if not films and cast_mismatch_count > 0:
             notices.append(f"MetaTube 搜到 {cast_mismatch_count} 条影片，但主演姓名与填写名称未完全匹配，建议补充该演员的日文原名或核对艺名。")
         message = " ".join(notices) if notices else None
-        partial = bool(provider_errors or (detail_error and detail_error.code == "timeout"))
+        partial = bool(provider_errors or (detail_error and detail_error.code in {"timeout", "blocked"}))
         return {"title": " / ".join(matched_actors) if matched_actors else ", ".join(base_actors),
                 "releases": list(films.values()), "continuation": next_continuation, "detail_checked": detail_checked,
                 "partial": partial, "timezone": "Asia/Tokyo",

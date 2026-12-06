@@ -1288,7 +1288,7 @@ def test_btsow_csrf_search_cleaning_pagination_and_guards(settings):
             assert request.headers["x-csrf-token"] == "fixture-csrf-token"
             assert "_csrf=fixture-cookie" in request.headers.get("cookie", "")
             assert request.headers["x-requested-with"] == "XMLHttpRequest"
-            assert request.headers["referer"].startswith("https://btsow.live/search/")
+            assert request.headers["referer"].startswith("https://btsow.lat/search/")
             body = json.loads(request.content)
             page = body[2]
             data = page1_rows if page == 1 else [

@@ -1172,3 +1172,72 @@ def test_prepare_uses_cached_listing_and_distinct_versions_coexist_without_block
         assert blocked_flat.value.code == "DUPLICATE_FOUND"
     finally:
         runtime.close()
+
+
+def test_metatube_json_403_is_subprovider_block_not_token_error(tmp_path):
+    """MetaTube upstream JSON 403 should only skip that sub-provider; 401 still fails auth."""
+    from piktidy_v2.integrations.releases import ReleaseService
+    from piktidy_v2.integrations.transport import IntegrationError
+    runtime, _, _, _ = runtime_at(tmp_path)
+    try:
+        runtime.settings.save({"metatube_url": "http://127.0.0.1:16666", "metatube_token": "tok"})
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            provider = request.url.params.get("provider")
+            if provider == "MGS":
+                return httpx.Response(403, json={"error": {"code": 403, "message": "Forbidden"}})
+            if provider == "AVBASE":
+                return httpx.Response(200, json={"data": [{
+                    "provider": "AVBASE", "id": "DEMO-101", "number": "DEMO-101",
+                    "title": "Healthy Film", "actors": ["ActorA"], "release_date": "2026-12-01",
+                }]})
+            return httpx.Response(401, json={"error": {"code": 401, "message": "Unauthorized"}})
+
+        svc = ReleaseService(runtime.settings, tmp_path / "r18", transport=httpx.MockTransport(handler))
+        try:
+            feed = svc.fetch({"provider": "metatube", "source_id": "ActorA", "metatube_providers": ["MGS", "AVBASE"]})
+            assert [row["work"]["code"] for row in feed["releases"]] == ["DEMO-101"]
+            assert "MGS" in (feed["message"] or "") and "403" in (feed["message"] or "")
+
+            with pytest.raises(IntegrationError) as auth_err:
+                svc.fetch({"provider": "metatube", "source_id": "ActorA", "metatube_providers": ["FANZA"]})
+            assert auth_err.value.code == "metatube_access"
+        finally:
+            svc.close()
+    finally:
+        runtime.close()
+
+
+def test_btsow_auto_discovers_new_domain_from_tellme_on_redirect(tmp_path):
+    """When BTSOW rotates domains and redirects, discover the new https://btsow.<tld> from tellme.pw/btsow."""
+    runtime, _, _, _ = runtime_at(tmp_path)
+    try:
+        runtime.settings.save({"providers": ["btsow"]})
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.host == "btsow.lat":
+                return httpx.Response(302, headers={"location": "https://tellme.pw/btsow"})
+            if request.url.host == "tellme.pw" and request.url.path == "/btsow":
+                return httpx.Response(
+                    200,
+                    text='<html><body><a href="https://evil.example/">bad</a><a href="https://btsow.new">new</a><a href="https://btsow.com">old</a></body></html>',
+                )
+            if request.url.host == "btsow.new" and request.method == "GET":
+                return httpx.Response(200, text='<html><head><meta name="csrf-token" content="tok-new"></head></html>')
+            if request.url.host == "btsow.new" and request.method == "POST":
+                assert request.headers["x-csrf-token"] == "tok-new"
+                return httpx.Response(200, json={"code": 200, "data": [
+                    {"hash": "a" * 40, "name": "DEMO-777 [1080p]", "size": 2_000_000_000, "lastUpdateTime": 1727837557},
+                ]})
+            return httpx.Response(404)
+
+        svc = SearchService(runtime.store, runtime.settings, transport=httpx.MockTransport(handler))
+        try:
+            res = svc.search("DEMO-777")
+            assert res["providers"] == [{"id": "btsow", "name": "BTSOW", "status": "ok"}]
+            assert len(res["items"]) == 1 and res["items"][0]["infohash"] == "a" * 40
+            assert svc.btsow_host == "btsow.new"
+        finally:
+            svc.close()
+    finally:
+        runtime.close()

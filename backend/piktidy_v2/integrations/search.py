@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 import xml.etree.ElementTree as ET
 
@@ -28,7 +28,7 @@ CATALOGUES = {
     "sukebei": {"name": "Sukebei", "host": "sukebei.nyaa.si", "spacing": 0.35, "kind": "nyaa", "seederless": False},
     "nyaa": {"name": "Nyaa", "host": "nyaa.si", "spacing": 5, "kind": "nyaa", "seederless": False},
     "bt4g": {"name": "BT4G", "host": "bt4gprx.com", "spacing": 0.8, "kind": "bt4g", "seederless": True},
-    "btsow": {"name": "BTSOW", "host": "btsow.live", "spacing": 0.8, "kind": "btsow", "seederless": True},
+    "btsow": {"name": "BTSOW", "host": "btsow.lat", "spacing": 0.8, "kind": "btsow", "seederless": True},
 }
 _VIDEO_CATEGORIES = {"movie", "tv", "av"}
 _BT4G_VIDEO_KINDS = {"movie", "video"}
@@ -274,12 +274,14 @@ class SearchService:
         self.cooldown_until = dict.fromkeys(CATALOGUES, 0.0)
         self.last_prune = 0.0
         self.detail_locks = {}
+        self.btsow_host = CATALOGUES["btsow"]["host"]
 
     def close(self):
         self.executor.shutdown(wait=True, cancel_futures=True)
 
-    def _run_source(self, provider_id, proxy, action):
+    def _run_source(self, provider_id, proxy, action, *, host=None):
         source = CATALOGUES[provider_id]
+        active_host = host or source["host"]
         with self.source_locks[provider_id]:
             now = time.monotonic()
             cooldown = self.cooldown_until[provider_id] - now
@@ -293,8 +295,8 @@ class SearchService:
         if slot > now:
             time.sleep(slot - now)
         try:
-            with PublicHTTP((source["host"],), proxy, transport=self.transport) as http:
-                return action(http, source)
+            with PublicHTTP((active_host,), proxy, transport=self.transport) as http:
+                return action(http, {**source, "host": active_host})
         except IntegrationError as error:
             if error.code == "rate_limited":
                 until = time.monotonic() + min(900, error.retry_after or 30)
@@ -312,6 +314,24 @@ class SearchService:
             proxy,
             lambda http, source: http.get(f"https://{source['host']}{path}", params, redirects=False).content,
         )
+
+    def _discover_btsow_host(self, proxy, current_host):
+        try:
+            with PublicHTTP(("tellme.pw",), proxy, transport=self.transport) as http:
+                soup = _document(http.get("https://tellme.pw/btsow", redirects=False).content)
+        except IntegrationError:
+            return None
+        candidates = []
+        for anchor in soup.select("a[href]"):
+            parsed = urlsplit((anchor.get("href") or "").strip())
+            host = (parsed.hostname or "").lower()
+            if parsed.scheme == "https" and parsed.port is None and re.fullmatch(r"btsow\.[a-z]{2,15}", host) and host != current_host:
+                if host not in candidates:
+                    candidates.append(host)
+        for host in candidates:
+            if host != "btsow.com":
+                return host
+        return candidates[0] if candidates else None
 
     def _btsow_page(self, provider_id, query, page, proxy):
         def fetch(http, source):
@@ -333,7 +353,16 @@ class SearchService:
             )
             return parse_btsow(response.content, provider_id, page)
 
-        return self._run_source(provider_id, proxy, fetch)
+        current_host = self.btsow_host
+        try:
+            return self._run_source(provider_id, proxy, fetch, host=current_host)
+        except IntegrationError as error:
+            if error.code == "blocked" and error.http_status in {301, 302, 303, 307, 308}:
+                discovered = self._discover_btsow_host(proxy, current_host)
+                if discovered:
+                    self.btsow_host = discovered
+                    return self._run_source(provider_id, proxy, fetch, host=discovered)
+            raise
 
     def _page(self, provider_id, query, sort, page, proxy, *, category=None):
         source = CATALOGUES[provider_id]
